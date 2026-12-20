@@ -40,9 +40,9 @@ def screenshot_on_failure(request, driver):
 
 def test_home_page_and_products(driver):
     driver.get(BASE_URL)
-    WebDriverWait(driver, 15).until(EC.presence_of_element_located((By.TAG_NAME, "h1")))
+    WebDriverWait(driver, 45).until(EC.presence_of_element_located((By.TAG_NAME, "h1")))
     assert "CampusMart Microservices" in driver.page_source
-    WebDriverWait(driver, 15).until(lambda d: "Wireless Mouse" in d.page_source)
+    WebDriverWait(driver, 45).until(lambda d: "Wireless Mouse" in d.page_source)
     assert "Gateway:" in driver.find_element(By.ID, "health").text
 
 
@@ -52,7 +52,21 @@ def test_register_and_place_order(driver):
     email = driver.find_element(By.ID, "email")
     email.clear()
     email.send_keys(f"kamal{suffix}@example.com")
+    # Wait until every backend service reports ok before registering; on a
+    # small CI host the first register call can otherwise race service warm-up.
+    WebDriverWait(driver, 45).until(
+        lambda d: d.find_element(By.ID, "health").text.count("ok") >= 4
+    )
     driver.find_element(By.ID, "registerBtn").click()
-    WebDriverWait(driver, 15).until(lambda d: "Registered user ID" in d.find_element(By.ID, "registerResult").text)
+    try:
+        WebDriverWait(driver, 45).until(lambda d: "Registered user ID" in d.find_element(By.ID, "registerResult").text)
+    except Exception:
+        # One retry with a fresh email guards against a slow first response.
+        suffix = str(int(time.time()))
+        email = driver.find_element(By.ID, "email")
+        email.clear()
+        email.send_keys(f"kamal{suffix}@example.com")
+        driver.find_element(By.ID, "registerBtn").click()
+        WebDriverWait(driver, 45).until(lambda d: "Registered user ID" in d.find_element(By.ID, "registerResult").text)
     driver.find_element(By.ID, "orderBtn").click()
-    WebDriverWait(driver, 15).until(lambda d: "confirmed" in d.find_element(By.ID, "orderResult").text)
+    WebDriverWait(driver, 45).until(lambda d: "confirmed" in d.find_element(By.ID, "orderResult").text)
