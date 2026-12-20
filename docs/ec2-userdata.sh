@@ -1,20 +1,22 @@
 #!/bin/bash
-# CampusMart EC2 user data — paste at instance launch (Amazon Linux 2023 or Ubuntu 22.04+)
-# Runs once at first boot as root. Logs: /var/log/cloud-init-output.log
+# CampusMart EC2 user data — FREE TIER (t3.micro / t2.micro, 1 GB RAM)
+# Paste at instance launch (Amazon Linux 2023). Runs once at first boot as root.
+# Logs: /var/log/cloud-init-output.log
 set -eux
 
-if command -v dnf >/dev/null 2>&1; then
-  dnf update -y
-  dnf install -y docker git
-  systemctl enable --now docker
-  mkdir -p /usr/local/lib/docker/cli-plugins
-  curl -SL https://github.com/docker/compose/releases/latest/download/docker-compose-linux-x86_64 -o /usr/local/lib/docker/cli-plugins/docker-compose
-  chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
-else
-  apt-get update -y
-  apt-get install -y docker.io docker-compose-v2 git || apt-get install -y docker.io git
-  systemctl enable --now docker
-fi
+# 2 GB swap so all containers fit in 1 GB RAM
+dd if=/dev/zero of=/swapfile bs=1M count=2048
+chmod 600 /swapfile
+mkswap /swapfile
+swapon /swapfile
+echo '/swapfile none swap sw 0 0' >> /etc/fstab
+
+dnf update -y
+dnf install -y docker git
+systemctl enable --now docker
+mkdir -p /usr/local/lib/docker/cli-plugins
+curl -SL https://github.com/docker/compose/releases/latest/download/docker-compose-linux-x86_64 -o /usr/local/lib/docker/cli-plugins/docker-compose
+chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
 
 git clone https://github.com/kamalshah-hck/campusmart-devops-final-project.git /opt/campusmart
 cd /opt/campusmart
