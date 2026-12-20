@@ -2,7 +2,7 @@ pipeline {
     agent none
 
     parameters {
-        string(name: 'DOCKERHUB_USER', defaultValue: 'kamalshahhck', description: 'DockerHub username that owns the pushed images')
+        string(name: 'DOCKERHUB_USER', defaultValue: 'kamalshah3', description: 'DockerHub username that owns the pushed images')
         string(name: 'IMAGE_TAG', defaultValue: 'latest', description: 'Docker image tag for this build')
         string(name: 'CLEANUP_DELAY_SECONDS', defaultValue: '120', description: 'Delay before cleanup so deployment/monitoring can be verified')
         booleanParam(name: 'RUN_CLEANUP', defaultValue: true, description: 'Run the cleanup stage after verification')
