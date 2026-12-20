@@ -111,7 +111,7 @@ pipeline {
             post {
                 always {
                     junit testResults: 'test-reports/functional-report.xml', allowEmptyResults: true
-                    archiveArtifacts artifacts: 'test-reports/screenshots/*.png', allowEmptyResults: true
+                    archiveArtifacts artifacts: 'test-reports/screenshots/*.png', allowEmptyArchive: true
                 }
             }
         }
@@ -160,7 +160,7 @@ pipeline {
             }
             post {
                 always {
-                    archiveArtifacts artifacts: 'test-reports/locust*.csv', allowEmptyResults: true
+                    archiveArtifacts artifacts: 'test-reports/locust*.csv', allowEmptyArchive: true
                 }
             }
         }
