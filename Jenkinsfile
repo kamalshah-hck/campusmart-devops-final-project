@@ -103,9 +103,18 @@ pipeline {
                         sleep 3
                     done
                     curl -fs http://localhost:5000/api/health
-                    python3 -m pip install -r requirements-dev.txt
                     mkdir -p test-reports/screenshots
-                    GATEWAY_URL=http://localhost:5000 pytest tests/functional/test_selenium.py --junitxml=test-reports/functional-report.xml
+                    # Run Selenium against a standalone Chrome container on the Compose
+                    # network so the agent needs no local browser or C compiler.
+                    NET=$(docker network ls --format '{{.Name}}' | grep campusmart | head -1)
+                    docker rm -f campusmart-selenium >/dev/null 2>&1 || true
+                    docker run -d --name campusmart-selenium --network "$NET" --shm-size=2g selenium/standalone-chrome:latest
+                    for i in $(seq 1 30); do
+                        if docker exec campusmart-selenium curl -fs http://localhost:4444/status >/dev/null; then break; fi
+                        sleep 3
+                    done
+                    docker run --rm --network "$NET" -v "$PWD:/work" -w /work python:3.12-slim sh -c "pip install -q pytest selenium && GATEWAY_URL=http://gateway:5000 SELENIUM_REMOTE_URL=http://campusmart-selenium:4444/wd/hub SCREENSHOT_DIR=test-reports/screenshots pytest tests/functional/test_selenium.py --junitxml=test-reports/functional-report.xml"
+                    docker rm -f campusmart-selenium >/dev/null 2>&1 || true
                 '''
             }
             post {

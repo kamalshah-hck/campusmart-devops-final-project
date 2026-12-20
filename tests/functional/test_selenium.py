@@ -20,7 +20,11 @@ def driver():
     options.add_argument("--no-sandbox")
     options.add_argument("--disable-dev-shm-usage")
     options.add_argument("--window-size=1365,900")
-    chrome = webdriver.Chrome(options=options)
+    remote_url = os.getenv("SELENIUM_REMOTE_URL")
+    if remote_url:
+        chrome = webdriver.Remote(command_executor=remote_url, options=options)
+    else:
+        chrome = webdriver.Chrome(options=options)
     yield chrome
     chrome.quit()
 
