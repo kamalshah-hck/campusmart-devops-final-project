@@ -188,7 +188,8 @@ pipeline {
                         echo "Load-testing the Compose gateway on the live EC2 host (HPA scaling is demonstrated on the Minikube host)."
                         NET=$(docker network ls --format '{{.Name}}' | grep campusmart | head -1)
                         # Seed stock (75 units) is far below load-test order volume: restock first.
-                        docker run --rm --network "$NET" curlimages/curl:latest sh -c 'for id in 1 2 3 4; do curl -fs -X POST -H "Content-Type: application/json" -d "{\"quantity\":5000}" http://product-service:5002/products/$id/restock; echo; done'
+                        for id in 1 2 3 4; do docker run --rm --network "$NET" curlimages/curl:latest -fs -X POST -H "Content-Type: application/json" -d "{\"quantity\":5000}" http://product-service:5002/products/$id/restock; echo; done
+                        docker run --rm --network "$NET" curlimages/curl:latest -fs http://product-service:5002/products
                         docker run --rm --network "$NET" -v "$PWD:/work" -w /work python:3.12-slim sh -c "pip install -q locust && locust -f loadtest/locustfile.py --headless -u 20 -r 5 -t 1m --host http://gateway:5000 --csv test-reports/locust"
                     fi
                 '''
