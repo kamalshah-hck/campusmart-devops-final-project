@@ -179,7 +179,7 @@ pipeline {
                         kubectl -n ${K8S_NAMESPACE} port-forward svc/gateway 5000:5000 >/tmp/gateway-portforward.log 2>&1 &
                         echo $! > /tmp/gateway-portforward.pid
                         sleep 5
-                        kubectl -n ${K8S_NAMESPACE} exec deploy/product-service -- sh -c 'for id in 1 2 3 4; do wget -qO- --header="Content-Type: application/json" --post-data="{\"quantity\":5000}" http://localhost:5002/products/$id/restock; done' || true
+                        kubectl -n ${K8S_NAMESPACE} exec deploy/product-service -- python3 -c 'import urllib.request,json; [print(urllib.request.urlopen(urllib.request.Request("http://localhost:5002/products/%d/restock" % i, data=json.dumps({"quantity":5000}).encode(), headers={"Content-Type":"application/json"}, method="POST")).read().decode()) for i in (1,2,3,4)]' || true
                         locust -f loadtest/locustfile.py --headless -u 30 -r 5 -t 2m --host http://localhost:5000 --csv test-reports/locust
                         kubectl -n ${K8S_NAMESPACE} get hpa order-service -w=false || true
                         kubectl -n ${K8S_NAMESPACE} get pods -l app=order-service
@@ -188,7 +188,11 @@ pipeline {
                         echo "Load-testing the Compose gateway on the live EC2 host (HPA scaling is demonstrated on the Minikube host)."
                         NET=$(docker network ls --format '{{.Name}}' | grep campusmart | head -1)
                         # Seed stock (75 units) is far below load-test order volume: restock first.
-                        for id in 1 2 3 4; do docker run --rm --network "$NET" curlimages/curl:latest -fs -X POST -H "Content-Type: application/json" -d "{\"quantity\":5000}" http://product-service:5002/products/$id/restock; echo; done
+                        cat > /tmp/restock.json <<'JSON'
+{"quantity":5000}
+JSON
+                        for id in 1 2 3 4; do docker run --rm --network "$NET" -v /tmp/restock.json:/tmp/restock.json:ro curlimages/curl:latest -sS -w "\nHTTP %{http_code}\n" -X POST -H "Content-Type: application/json" -d @/tmp/restock.json http://product-service:5002/products/$id/restock; done
+                        docker run --rm --network "$NET" curlimages/curl:latest -fs http://product-service:5002/products
                         docker run --rm --network "$NET" curlimages/curl:latest -fs http://product-service:5002/products
                         docker run --rm --network "$NET" -v "$PWD:/work" -w /work python:3.12-slim sh -c "pip install -q locust && locust -f loadtest/locustfile.py --headless -u 20 -r 5 -t 1m --host http://gateway:5000 --csv test-reports/locust"
                     fi
